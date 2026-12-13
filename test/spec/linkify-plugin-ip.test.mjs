@@ -58,6 +58,19 @@ describe('linkify-plugin-ip', () => {
 			expect(linkify.test('255.255.255.255', 'ipv4')).to.be.ok;
 		});
 
+		it('does not include a trailing question mark after an ip', () => {
+			expect(linkify.find('Is it 127.0.0.1?')).to.be.eql([
+				{
+					type: 'ipv4',
+					value: '127.0.0.1',
+					href: 'http://127.0.0.1',
+					isLink: true,
+					start: 6,
+					end: 15,
+				},
+			]);
+		});
+
 		const validTests = [
 			['0.0.0.0', 'ipv4'],
 			['192.168.0.1', 'ipv4'],
@@ -65,6 +78,10 @@ describe('linkify-plugin-ip', () => {
 			['232.121.20.3/', 'url'],
 			['232.121.20.3:255', 'url'],
 			['232.121.20.3:3000', 'url'],
+			['192.168.0.1?q=1', 'url'],
+			['192.168.0.1#frag', 'url'],
+			['232.121.20.3:3000?q=1', 'url'],
+			['232.121.20.3:3000#frag', 'url'],
 			['http://[::]', 'url'],
 			['http://[1::]', 'url'],
 			['http://[123::]', 'url'],
@@ -81,6 +98,9 @@ describe('linkify-plugin-ip', () => {
 			['http://[11:22:33:aa:bb:cc::]', 'url'],
 			['http://[2606:4700:4700:0:0:0:0:1111]/', 'url'],
 			['https://[2606:4700:4700:0:0:0:0:1111]:443/', 'url'],
+			['http://[::1]?q=1', 'url'],
+			['http://[::1]#frag', 'url'],
+			['http://[::1]:8080?q=1', 'url'],
 			['http://[2001:db8::ff00:42:8329]', 'url'],
 		];
 
