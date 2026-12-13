@@ -133,7 +133,7 @@ export const ipv6Tokens = ({ scanner }) => {
  * @type {import('linkifyjs').Plugin}
  */
 export function ip({ scanner, parser }) {
-	const { COLON, DOT, SLASH, LOCALHOST, SLASH_SCHEME, groups } = scanner.tokens;
+	const { COLON, DOT, POUND, QUERY, SLASH, LOCALHOST, SLASH_SCHEME, groups } = scanner.tokens;
 
 	const ByteDot = new State();
 	const ByteDotByte = new State();
@@ -150,6 +150,7 @@ export function ip({ scanner, parser }) {
 
 	// If IP followed by port or slash, make URL. Get existing URL state
 	const Url = parser.start.go(LOCALHOST).go(SLASH);
+	const UrlNonaccept = Url.go(QUERY);
 	IPv4.tt(SLASH, Url);
 
 	const IPv4Colon = IPv4.tt(COLON);
@@ -165,4 +166,11 @@ export function ip({ scanner, parser }) {
 	const UriPrefixIPv6ColonPort = new State(multi.Url);
 	UriPrefixIPv6Colon.ta(groups.numeric, UriPrefixIPv6ColonPort);
 	UriPrefixIPv6ColonPort.tt(SLASH, Url);
+
+	// A query string or fragment may also follow the address (or port)
+	// directly, e.g. `127.0.0.1?q=1`. As for domains, a trailing `?` is trimmed.
+	for (const state of [IPv4, IPv4ColonPort, UriPrefixIPv6, UriPrefixIPv6ColonPort]) {
+		state.tt(QUERY, UrlNonaccept);
+		state.tt(POUND, Url);
+	}
 }
