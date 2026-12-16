@@ -7,6 +7,7 @@ const EndTag = 'EndTag';
 const Chars = 'Chars';
 const Comment = 'Comment';
 const Doctype = 'Doctype';
+const voidTag = /^(?:AREA|BASE|BR|COL|EMBED|HR|IMG|INPUT|LINK|META|SOURCE|TRACK|WBR)$/;
 
 /**
  * @param {string} str html string to link
@@ -35,7 +36,7 @@ export default function linkifyHtml(str, opts = {}) {
 				tagName === 'A' ||
 				options.ignoreTags.indexOf(tagName) >= 0 ||
 				options.isIgnoredClass(getAttribute(token.attributes, 'class'));
-			if (!isIgnored || token.selfClosing) {
+			if (!isIgnored || token.selfClosing || voidTag.test(tagName)) {
 				continue;
 			}
 
