@@ -172,6 +172,12 @@ describe('linkify-html', () => {
 		expect(linkified).to.be.oneOf(htmlOptions.linkifiedAlt);
 	});
 
+	it('Linkifies text after an ignored void element', () => {
+		expect(linkifyHtml('<br>example.com', { ignoreTags: ['br'] })).to.equal(
+			'<br><a href="http://example.com">example.com</a>',
+		);
+	});
+
 	it('Obeys ignoreClasses option', () => {
 		const input =
 			'<p class="linkify-ignore other">ignore.example.com</p>' +
