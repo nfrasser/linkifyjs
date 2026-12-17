@@ -221,4 +221,66 @@ describe('linkify-html', () => {
 	it('Handles complex email page', () => {
 		expect(linkifyHtml(htmlOptions.email)).to.be.ok;
 	});
+
+	it('Preserves escaped ampersands in text, attributes, ignored tags, and links', () => {
+		expect(linkifyHtml('<p>Type &amp;lt;script&amp;gt; to see a tag</p>')).to.eql(
+			'<p>Type &amp;lt;script&amp;gt; to see a tag</p>',
+		);
+		expect(linkifyHtml('<p title="&amp;lt;">x</p>')).to.eql('<p title="&amp;lt;">x</p>');
+		expect(linkifyHtml('<p title="&amp;quot;">x</p>')).to.eql('<p title="&amp;quot;">x</p>');
+		expect(linkifyHtml('<p>&amp;hellip;</p>')).to.eql('<p>&amp;hellip;</p>');
+		expect(linkifyHtml('<p>R&amp;D</p>')).to.eql('<p>R&amp;D</p>');
+		expect(linkifyHtml('<p>&amp;amp;lt;</p>')).to.eql('<p>&amp;amp;lt;</p>');
+		expect(linkifyHtml('<p>&#38;lt;script&#x26;gt;</p>')).to.eql('<p>&amp;lt;script&amp;gt;</p>');
+		expect(linkifyHtml('<p>See google.com &amp;lt;tag&amp;gt; &hellip; &copy;</p>')).to.eql(
+			'<p>See <a href="http://google.com">google.com</a> &amp;lt;tag&amp;gt; &hellip; &copy;</p>',
+		);
+		expect(linkifyHtml('<p>example.com&amp;lt;tag&amp;gt;</p>')).to.eql(
+			'<p><a href="http://example.com">example.com</a>&amp;lt;tag&amp;gt;</p>',
+		);
+		expect(linkifyHtml('<p>http://example.com/?a=1&amp;copy=2</p>')).to.eql(
+			'<p><a href="http://example.com/?a=1&amp;copy=2">http://example.com/?a=1&amp;copy=2</a></p>',
+		);
+		expect(linkifyHtml('<p>example.com/?a=1&amp;copy=2</p>')).to.eql(
+			'<p><a href="http://example.com/?a=1&amp;copy=2">example.com/?a=1&amp;copy=2</a></p>',
+		);
+		expect(linkifyHtml('<p>http://example.com/?a=1&amp;</p>')).to.eql(
+			'<p><a href="http://example.com/?a=1&amp;">http://example.com/?a=1&amp;</a></p>',
+		);
+		expect(linkifyHtml('<p>http://example.com/?a=1&amp;copy=2</p>', { truncate: 26 })).to.eql(
+			'<p><a href="http://example.com/?a=1&amp;copy=2">http://example.com/?a=1&amp;co…</a></p>',
+		);
+		expect(linkifyHtml('<a href="http://example.com/?a=1&amp;copy=2">Type &amp;lt;</a>')).to.eql(
+			'<a href="http://example.com/?a=1&amp;copy=2">Type &amp;lt;</a>',
+		);
+		expect(linkifyHtml('<p>google.com\n&amp;lt;tag&amp;gt;</p>', { nl2br: true })).to.eql(
+			'<p><a href="http://google.com">google.com</a><br />&amp;lt;tag&amp;gt;</p>',
+		);
+		expect(linkifyHtml('<p class="a&amp;b">google.com</p>', { ignoreClasses: ['a&b'] })).to.eql(
+			'<p class="a&amp;b">google.com</p>',
+		);
+		expect(
+			linkifyHtml('<p>https://example.com/?a=1&amp;copy=2</p>', {
+				format: (v) => v.replace(/^https?:\/\//, ''),
+			}),
+		).to.eql('<p><a href="https://example.com/?a=1&amp;copy=2">example.com/?a=1&amp;copy=2</a></p>');
+		expect(
+			linkifyHtml('<p>https://example.com/?a=1&amp;copy=2</p>', {
+				format: (v) => v.replace(/^https?:\/\//, ''),
+				truncate: 18,
+			}),
+		).to.eql('<p><a href="https://example.com/?a=1&amp;copy=2">example.com/?a=1&amp;c…</a></p>');
+		expect(
+			linkifyHtml('<p>http://example.com/?a=1&amp;copy=2</p>', {
+				formatHref: (h) => '/redirect?url=' + h,
+			}),
+		).to.eql(
+			'<p><a href="/redirect?url=http://example.com/?a=1&amp;copy=2">http://example.com/?a=1&amp;copy=2</a></p>',
+		);
+		expect(
+			linkifyHtml('<p>http://example.com/?a=1&amp;copy=2/</p>', {
+				formatHref: (h) => h.replace(/^http:/, 'https:').replace(/\/$/, ''),
+			}),
+		).to.eql('<p><a href="https://example.com/?a=1&amp;copy=2">http://example.com/?a=1&amp;copy=2/</a></p>');
+	});
 });
