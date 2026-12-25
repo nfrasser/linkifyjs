@@ -219,10 +219,43 @@ const tests = [
 		['This has dots {', 'https://msdn.microsoft.com/en-us/library/aa752574(VS.85).aspx', '}'],
 	],
 	[
-		// This test is correct, will count nested brackets as being part of the first
+		// Nested brackets inside the URL are matched first, so both closing
+		// brackets are part of the URL
 		'A really funky one (example.com/?id=asd2{hellow}and%20it%20continues(23&((@)) and it ends',
 		[Text, Url, Text],
-		['A really funky one (', 'example.com/?id=asd2{hellow}and%20it%20continues(23&((@)', ') and it ends'],
+		['A really funky one (', 'example.com/?id=asd2{hellow}and%20it%20continues(23&((@))', ' and it ends'],
+	],
+	[
+		'Nested brackets https://example.com/wiki/a((b)) and (https://example.com/c(d(e)f)) and [example.com/g[[h]]]',
+		[Text, Url, Text, Url, Text, Url, Text],
+		[
+			'Nested brackets ',
+			'https://example.com/wiki/a((b))',
+			' and (',
+			'https://example.com/c(d(e)f)',
+			') and [',
+			'example.com/g[[h]]',
+			']',
+		],
+	],
+	[
+		'Deeply nested https://foo.bar/?a=b((((aaaa)))) brackets',
+		[Text, Url, Text],
+		['Deeply nested ', 'https://foo.bar/?a=b((((aaaa))))', ' brackets'],
+	],
+	[
+		'Template placeholder http://somedomain.com/admin/users?email={{ticket.requester.email}} here',
+		[Text, Url, Text],
+		['Template placeholder ', 'http://somedomain.com/admin/users?email={{ticket.requester.email}}', ' here'],
+	],
+	[
+		"Kibana link https://kibana.example.com/app/discover#/?_g=(filters:!(),time:(from:now-24h%2Fh,to:now))&_a=(columns:!(),query:(language:kuery,query:'user_id%20171177'),sort:!(!(timestamp,desc))) here",
+		[Text, Url, Text],
+		[
+			'Kibana link ',
+			"https://kibana.example.com/app/discover#/?_g=(filters:!(),time:(from:now-24h%2Fh,to:now))&_a=(columns:!(),query:(language:kuery,query:'user_id%20171177'),sort:!(!(timestamp,desc)))",
+			' here',
+		],
 	],
 	[
 		'Url enclosed in angle brackets: <http://example.com/exemplary> should not include trailing bracket',
