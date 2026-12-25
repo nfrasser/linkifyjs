@@ -19,6 +19,9 @@ import * as mtk from './multi.mjs';
 
 const makeState = (arg) => new State(arg);
 
+// How deeply brackets of the same type may be nested inside a URL
+const MAX_BRACKET_DEPTH = 5;
+
 /**
  * Generate the parser multi token-based state machine
  * @param {{ groups: Collections<string> }} tokens
@@ -234,13 +237,19 @@ export function init({ groups }) {
 		[tk.FULLWIDTHLESSTHAN, tk.FULLWIDTHGREATERTHAN], // ＜＞
 	];
 
-	for (let i = 0; i < bracketPairs.length; i++) {
-		const [OPEN, CLOSE] = bracketPairs[i];
-		const UrlOpen = tt(Url, OPEN); // URL followed by open bracket
-
-		// Continue not accepting for open brackets
-		tt(UrlNonaccept, OPEN, UrlOpen);
-
+	/**
+	 * Add the states for a URL followed by an opening bracket. `UrlOpen` is
+	 * the state right after the opening bracket and `UrlClose` is the
+	 * (accepting) state that the matching closing bracket leads back to.
+	 * Brackets of the same type may be nested up to `MAX_BRACKET_DEPTH`
+	 * levels deep, e.g., `example.com/a((b))`.
+	 * @param {State<MultiToken>} UrlOpen
+	 * @param {State<MultiToken>} UrlClose
+	 * @param {string} OPEN
+	 * @param {string} CLOSE
+	 * @param {number} depth
+	 */
+	const addBracketStates = (UrlOpen, UrlClose, OPEN, CLOSE, depth) => {
 		// URL that begins with an opening bracket, followed by a symbols.
 		// Note that the final state can still be `UrlOpen` (if the URL has a
 		// single opening bracket for some reason).
@@ -252,8 +261,8 @@ export function init({ groups }) {
 
 		// Closing bracket component. This character WILL be included in the URL.
 		// Must come after qsNonAccepting (which includes all close-bracket tokens)
-		// so that CLOSE -> Url wins over CLOSE -> UrlOpenSyms.
-		tt(UrlOpen, CLOSE, Url);
+		// so that CLOSE -> UrlClose wins over CLOSE -> UrlOpenSyms.
+		tt(UrlOpen, CLOSE, UrlClose);
 
 		// URL that begins with an opening bracket, followed by some symbols
 		ta(UrlOpenQ, qsAccepting, UrlOpenQ);
@@ -262,8 +271,28 @@ export function init({ groups }) {
 		ta(UrlOpenSyms, qsNonAccepting, UrlOpenSyms);
 
 		// Close brace/bracket to become regular URL
-		tt(UrlOpenQ, CLOSE, Url);
-		tt(UrlOpenSyms, CLOSE, Url);
+		tt(UrlOpenQ, CLOSE, UrlClose);
+		tt(UrlOpenSyms, CLOSE, UrlClose);
+
+		if (depth < MAX_BRACKET_DEPTH) {
+			// Nested opening bracket of the same type. Its closing bracket
+			// leads back to this level.
+			const UrlOpenNested = makeState();
+			tt(UrlOpen, OPEN, UrlOpenNested);
+			tt(UrlOpenQ, OPEN, UrlOpenNested);
+			tt(UrlOpenSyms, OPEN, UrlOpenNested);
+			addBracketStates(UrlOpenNested, UrlOpenQ, OPEN, CLOSE, depth + 1);
+		}
+	};
+
+	for (let i = 0; i < bracketPairs.length; i++) {
+		const [OPEN, CLOSE] = bracketPairs[i];
+		const UrlOpen = tt(Url, OPEN); // URL followed by open bracket
+
+		// Continue not accepting for open brackets
+		tt(UrlNonaccept, OPEN, UrlOpen);
+
+		addBracketStates(UrlOpen, Url, OPEN, CLOSE, 1);
 	}
 
 	tt(Start, tk.LOCALHOST, DomainDotTld); // localhost is a valid URL state
