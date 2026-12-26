@@ -7,6 +7,7 @@ import * as t from 'linkifyjs/src/text.mjs';
 // 2. Types for the resulting instances
 // 3. String values for the resulting instances
 const tests = [
+	['،؛؟۔', [t.ARABICCOMMA, t.ARABICSEMI, t.ARABICQUERY, t.ARABICFULLSTOP], ['،', '؛', '؟', '۔']],
 	['', [], []],
 	['@', [t.AT], ['@']],
 	[':', [t.COLON], [':']],

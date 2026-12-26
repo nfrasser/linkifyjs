@@ -80,6 +80,11 @@ export const QUERY = 'QUERY'; // ?
 export const QUOTE = 'QUOTE'; // "
 export const FULLWIDTHMIDDLEDOT = 'FULLWIDTHMIDDLEDOT'; // ・
 
+export const ARABICCOMMA = 'ARABICCOMMA'; // ،
+export const ARABICSEMI = 'ARABICSEMI'; // ؛
+export const ARABICQUERY = 'ARABICQUERY'; // ؟
+export const ARABICFULLSTOP = 'ARABICFULLSTOP'; // ۔
+
 export const SEMI = 'SEMI'; // ;
 export const SLASH = 'SLASH'; // /
 export const TILDE = 'TILDE'; // ~

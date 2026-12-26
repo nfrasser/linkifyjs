@@ -96,6 +96,10 @@ export function init(customSchemes = []) {
 	tt(Start, '_', tk.UNDERSCORE);
 	tt(Start, '\\', tk.BACKSLASH);
 	tt(Start, '・', tk.FULLWIDTHMIDDLEDOT);
+	tt(Start, '،', tk.ARABICCOMMA);
+	tt(Start, '؛', tk.ARABICSEMI);
+	tt(Start, '؟', tk.ARABICQUERY);
+	tt(Start, '۔', tk.ARABICFULLSTOP);
 
 	const Num = tr(Start, re.DIGIT, tk.NUM, { [fsm.numeric]: true });
 	tr(Num, re.DIGIT, Num);
