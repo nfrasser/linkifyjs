@@ -10,6 +10,13 @@ import { State } from 'linkifyjs/src/fsm.mjs';
 	[2] - The values of the tokens the text should result in
 */
 const tests = [
+	// Trailing Arabic punctuation is left out of a URL, but is allowed inside one
+	['زوروا https://example.com/a، ثم عودوا', [Text, Url, Text], ['زوروا ', 'https://example.com/a', '، ثم عودوا']],
+	['هل رأيت https://example.com/a؟', [Text, Url, Text], ['هل رأيت ', 'https://example.com/a', '؟']],
+	['انظر https://example.com/a؛ شكرا', [Text, Url, Text], ['انظر ', 'https://example.com/a', '؛ شكرا']],
+	['دیکھیں https://example.com/a۔', [Text, Url, Text], ['دیکھیں ', 'https://example.com/a', '۔']],
+	['https://example.com/سلام،_عليكم', [Url], ['https://example.com/سلام،_عليكم']],
+	['راسلنا،info@example.com', [Text, Email], ['راسلنا،', 'info@example.com']],
 	['google.com', [Url], ['google.com']],
 	['I like google.com the most', [Text, Url, Text], ['I like ', 'google.com', ' the most']],
 	['I like Google.com the most', [Text, Url, Text], ['I like ', 'Google.com', ' the most']],

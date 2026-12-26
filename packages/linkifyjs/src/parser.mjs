@@ -75,6 +75,10 @@ export function init({ groups }) {
 		tk.RIGHTWHITECORNERBRACKET,
 		tk.FULLWIDTHLESSTHAN,
 		tk.FULLWIDTHGREATERTHAN,
+		tk.ARABICCOMMA,
+		tk.ARABICSEMI,
+		tk.ARABICQUERY,
+		tk.ARABICFULLSTOP,
 	];
 
 	// For addresses without the mailto prefix
