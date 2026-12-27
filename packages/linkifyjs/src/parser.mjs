@@ -186,6 +186,35 @@ export function init({ groups }) {
 	ta(UrlNonaccept, qsAccepting, Url);
 	ta(UrlNonaccept, qsNonAccepting, UrlNonaccept);
 
+	// URLs with an explicit scheme (e.g. https://) are unambiguous enough
+	// that reserved characters in the path, query or fragment may end the
+	// URL, e.g. https://en.wikipedia.org/wiki/' or .../aloha! (#515).
+	// Before the path starts they are still trimmed, so a sentence like
+	// "Hello https://github.com!" does not absorb the exclamation mark,
+	// and bare domains keep the usual trailing-punctuation trimming.
+	const schemeQsAccepting = qsAccepting.concat([tk.APOSTROPHE, tk.EXCLAMATION]);
+	const schemeQsNonAccepting = qsNonAccepting.filter((token) => token !== tk.APOSTROPHE && token !== tk.EXCLAMATION);
+	const SchemeUrl = makeState(mtk.Url); // scheme URL before its path/query/fragment
+	const SchemeUrlNonaccept = makeState();
+	const SchemeUrlPath = makeState(mtk.Url); // scheme URL in its path/query/fragment
+	const SchemeUrlPathNonaccept = makeState();
+
+	ta(SchemeUrl, qsAccepting, SchemeUrl);
+	ta(SchemeUrl, qsNonAccepting, SchemeUrlNonaccept);
+	ta(SchemeUrlNonaccept, qsAccepting, SchemeUrl);
+	ta(SchemeUrlNonaccept, qsNonAccepting, SchemeUrlNonaccept);
+	ta(SchemeUrlPath, schemeQsAccepting, SchemeUrlPath);
+	ta(SchemeUrlPath, schemeQsNonAccepting, SchemeUrlPathNonaccept);
+	ta(SchemeUrlPathNonaccept, schemeQsAccepting, SchemeUrlPath);
+	ta(SchemeUrlPathNonaccept, schemeQsNonAccepting, SchemeUrlPathNonaccept);
+
+	// The path, query string or fragment of a scheme URL starts here
+	for (const state of [SchemeUrl, SchemeUrlNonaccept]) {
+		tt(state, tk.SLASH, SchemeUrlPath);
+		tt(state, tk.QUERY, SchemeUrlPath);
+		tt(state, tk.POUND, SchemeUrlPath);
+	}
+
 	// Become real URLs after `SLASH` or `COLON NUM SLASH`
 	// Here works with or without scheme:// prefix
 	tt(DomainDotTld, tk.SLASH, Url);
@@ -216,12 +245,13 @@ export function init({ groups }) {
 	tt(SlashScheme, tk.HYPHEN, DomainHyphen);
 
 	// Force URL with scheme prefix followed by anything sane
-	ta(SchemeColon, groups.domain, Url);
-	tt(SchemeColon, tk.SLASH, Url);
-	tt(SchemeColon, tk.QUERY, Url);
-	ta(UriPrefix, groups.domain, Url);
-	ta(UriPrefix, qsAccepting, Url);
-	tt(UriPrefix, tk.SLASH, Url);
+	ta(SchemeColon, groups.domain, SchemeUrl);
+	tt(SchemeColon, tk.SLASH, SchemeUrlPath);
+	tt(SchemeColon, tk.QUERY, SchemeUrlPath);
+	ta(UriPrefix, groups.domain, SchemeUrl);
+	ta(UriPrefix, qsAccepting, SchemeUrl);
+	tt(UriPrefix, tk.SLASH, SchemeUrlPath);
+	tt(UriPrefix, tk.POUND, SchemeUrlPath);
 
 	const bracketPairs = [
 		[tk.OPENBRACE, tk.CLOSEBRACE], // {}
@@ -234,36 +264,46 @@ export function init({ groups }) {
 		[tk.FULLWIDTHLESSTHAN, tk.FULLWIDTHGREATERTHAN], // ＜＞
 	];
 
-	for (let i = 0; i < bracketPairs.length; i++) {
-		const [OPEN, CLOSE] = bracketPairs[i];
-		const UrlOpen = tt(Url, OPEN); // URL followed by open bracket
+	// Bracket handling applies to bare and scheme URLs alike; closing a
+	// bracket returns to the state the URL was in before it opened
+	const urlStates = [
+		[Url, UrlNonaccept, qsAccepting, qsNonAccepting],
+		[SchemeUrl, SchemeUrlNonaccept, qsAccepting, qsNonAccepting],
+		[SchemeUrlPath, SchemeUrlPathNonaccept, schemeQsAccepting, schemeQsNonAccepting],
+	];
 
-		// Continue not accepting for open brackets
-		tt(UrlNonaccept, OPEN, UrlOpen);
+	for (const [base, baseNonaccept, accepting, nonAccepting] of urlStates) {
+		for (let i = 0; i < bracketPairs.length; i++) {
+			const [OPEN, CLOSE] = bracketPairs[i];
+			const UrlOpen = tt(base, OPEN); // URL followed by open bracket
 
-		// URL that begins with an opening bracket, followed by a symbols.
-		// Note that the final state can still be `UrlOpen` (if the URL has a
-		// single opening bracket for some reason).
-		const UrlOpenQ = makeState(mtk.Url);
-		ta(UrlOpen, qsAccepting, UrlOpenQ);
+			// Continue not accepting for open brackets
+			tt(baseNonaccept, OPEN, UrlOpen);
 
-		const UrlOpenSyms = makeState(); // UrlOpen followed by some symbols it cannot end it
-		ta(UrlOpen, qsNonAccepting, UrlOpenSyms);
+			// URL that begins with an opening bracket, followed by a symbols.
+			// Note that the final state can still be `UrlOpen` (if the URL has a
+			// single opening bracket for some reason).
+			const UrlOpenQ = makeState(mtk.Url);
+			ta(UrlOpen, accepting, UrlOpenQ);
 
-		// Closing bracket component. This character WILL be included in the URL.
-		// Must come after qsNonAccepting (which includes all close-bracket tokens)
-		// so that CLOSE -> Url wins over CLOSE -> UrlOpenSyms.
-		tt(UrlOpen, CLOSE, Url);
+			const UrlOpenSyms = makeState(); // UrlOpen followed by some symbols it cannot end it
+			ta(UrlOpen, nonAccepting, UrlOpenSyms);
 
-		// URL that begins with an opening bracket, followed by some symbols
-		ta(UrlOpenQ, qsAccepting, UrlOpenQ);
-		ta(UrlOpenQ, qsNonAccepting, UrlOpenSyms);
-		ta(UrlOpenSyms, qsAccepting, UrlOpenQ);
-		ta(UrlOpenSyms, qsNonAccepting, UrlOpenSyms);
+			// Closing bracket component. This character WILL be included in the URL.
+			// Must come after nonAccepting (which includes all close-bracket tokens)
+			// so that CLOSE -> base wins over CLOSE -> UrlOpenSyms.
+			tt(UrlOpen, CLOSE, base);
 
-		// Close brace/bracket to become regular URL
-		tt(UrlOpenQ, CLOSE, Url);
-		tt(UrlOpenSyms, CLOSE, Url);
+			// URL that begins with an opening bracket, followed by some symbols
+			ta(UrlOpenQ, accepting, UrlOpenQ);
+			ta(UrlOpenQ, nonAccepting, UrlOpenSyms);
+			ta(UrlOpenSyms, accepting, UrlOpenQ);
+			ta(UrlOpenSyms, nonAccepting, UrlOpenSyms);
+
+			// Close brace/bracket to become regular URL
+			tt(UrlOpenQ, CLOSE, base);
+			tt(UrlOpenSyms, CLOSE, base);
+		}
 	}
 
 	tt(Start, tk.LOCALHOST, DomainDotTld); // localhost is a valid URL state
@@ -381,6 +421,32 @@ export function run(start, input, tokens) {
 	// Finally close off the textTokens (if available)
 	if (textTokens.length > 0) {
 		multis.push(initMultiToken(mtk.Text, input, textTokens));
+	}
+
+	// A scheme URL may now end in an apostrophe (#515), but when the URL is
+	// wrapped in single quotes that apostrophe is the closing quote, e.g.
+	// 'https://example.com/path'. The state machine cannot see the opening
+	// quote, so hand a paired trailing apostrophe back to the text here.
+	// Only one apostrophe is handed back, so a quoted URL that really ends
+	// in one keeps it: 'https://en.wikipedia.org/wiki/''.
+	for (let i = 1; i < multis.length; i++) {
+		const multi = multis[i];
+		const prev = multis[i - 1];
+		if (multi.t !== 'url' || multi.tk.length < 2 || prev.t !== 'text') {
+			continue;
+		}
+		const last = multi.tk[multi.tk.length - 1];
+		const prevLast = prev.tk[prev.tk.length - 1];
+		if (last.t !== tk.APOSTROPHE || prevLast.t !== tk.APOSTROPHE || prevLast.e !== multi.tk[0].s) {
+			continue;
+		}
+		multis[i] = initMultiToken(mtk.Url, input, multi.tk.slice(0, -1));
+		const next = multis[i + 1];
+		if (next && next.t === 'text') {
+			multis[i + 1] = initMultiToken(mtk.Text, input, [last].concat(next.tk));
+		} else {
+			multis.splice(i + 1, 0, initMultiToken(mtk.Text, input, [last]));
+		}
 	}
 
 	return multis;
