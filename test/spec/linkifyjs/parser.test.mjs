@@ -20,6 +20,21 @@ const tests = [
 	['example.com#section', [Url], ['example.com#section']],
 	// A trailing `?` is sentence punctuation, not a query string, so it is trimmed
 	['have you seen example.com?', [Text, Url, Text], ['have you seen ', 'example.com', '?']],
+	// Reserved characters may end the path/query/fragment of a scheme URL (#515)
+	[
+		'https://genshin-impact.fandom.com/wiki/Ho%27olauna_aloha!',
+		[Url],
+		['https://genshin-impact.fandom.com/wiki/Ho%27olauna_aloha!'],
+	],
+	["https://en.wikipedia.org/wiki/'", [Url], ["https://en.wikipedia.org/wiki/'"]],
+	['https://example.com?q=aloha!', [Url], ['https://example.com?q=aloha!']],
+	['https://example.com#aloha!', [Url], ['https://example.com#aloha!']],
+	['https://example.com/(foo)!', [Url], ['https://example.com/(foo)!']],
+	// ...but they are still trimmed before the path starts, and for bare domains
+	['Hello https://github.com!', [Text, Url, Text], ['Hello ', 'https://github.com', '!']],
+	// A paired closing single quote is not part of the URL
+	["Check 'https://example.com/path' nice", [Text, Url, Text], ["Check '", 'https://example.com/path', "' nice"]],
+	["'https://en.wikipedia.org/wiki/'' nice", [Text, Url, Text], ["'", "https://en.wikipedia.org/wiki/'", "' nice"]],
 	[
 		'there are two tests, brennan.com and nick.ca -- do they work?',
 		[Text, Url, Text, Url, Text],
