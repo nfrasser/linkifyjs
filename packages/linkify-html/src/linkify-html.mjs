@@ -10,7 +10,7 @@ const Doctype = 'Doctype';
 
 /**
  * @param {string} str html string to link
- * @param {import('linkifyjs').Opts} [opts] linkify options
+ * @param {import('linkifyjs').Opts & {linkAcrossInlineTags?: boolean}} [opts] linkify options
  * @returns {string} resulting string
  */
 export default function linkifyHtml(str, opts = {}) {
@@ -21,24 +21,23 @@ export default function linkifyHtml(str, opts = {}) {
 	const linkified = [];
 
 	const options = new Options(opts, defaultRender);
+	const across = options.get('linkAcrossInlineTags');
 
 	// Linkify the tokens given by the parser
 	for (let i = 0; i < tokens.length; i++) {
 		const token = tokens[i];
 
-		if (token.type === StartTag) {
+		if (across && isInline(token, options)) {
+			i = linkifyInline(tokens, i, options, linkifiedTokens);
+		} else if (token.type === StartTag) {
 			linkifiedTokens.push(token);
 
 			// Ignore all the contents of ignored tags and classes
-			const tagName = token.tagName.toUpperCase();
-			const isIgnored =
-				tagName === 'A' ||
-				options.ignoreTags.indexOf(tagName) >= 0 ||
-				options.isIgnoredClass(getAttribute(token.attributes, 'class'));
-			if (!isIgnored || token.selfClosing) {
+			if (token.selfClosing || !isIgnored(token, options)) {
 				continue;
 			}
 
+			const tagName = token.tagName.toUpperCase();
 			let preskipLen = linkifiedTokens.length;
 			skipTagTokens(tagName, tokens, ++i, linkifiedTokens);
 			i += linkifiedTokens.length - preskipLen - 1;
@@ -47,8 +46,7 @@ export default function linkifyHtml(str, opts = {}) {
 			linkifiedTokens.push(token);
 		} else {
 			// Valid text token, linkify it!
-			const linkifedChars = linkifyChars(token.chars, options);
-			linkifiedTokens.push.apply(linkifiedTokens, linkifedChars);
+			linkifyChars(token.chars, options, linkifiedTokens);
 		}
 	}
 
@@ -98,18 +96,83 @@ export default function linkifyHtml(str, opts = {}) {
 	return linkified.join('');
 }
 
-/**
-	`tokens` and `token` in this section referes to tokens returned by
-	`linkify.tokenize`. `linkified` will contain HTML Parser-style tokens
-	@param {string}
-	@param {import('linkifyjs').Options}
-*/
-function linkifyChars(str, options) {
-	const tokens = tokenize(str);
-	const result = [];
+function isIgnored(token, options) {
+	const name = token.tagName.toUpperCase();
+	return (
+		name === 'A' ||
+		options.ignoreTags.indexOf(name) >= 0 ||
+		options.isIgnoredClass(getAttribute(token.attributes, 'class'))
+	);
+}
 
+// Only allow a small set of formatting elements inside a link. Leave
+// ignored subtrees, existing links, line breaks and anything else to the main loop.
+function isInline(token, options) {
+	if (token.type === Chars) {
+		return true;
+	}
+	if (token.type !== StartTag && token.type !== EndTag) {
+		return false;
+	}
+	if (!/^(span|b|strong|i|em|u|s|mark|small|sub|sup)$/i.test(token.tagName)) {
+		return false;
+	}
+	return (
+		token.type === EndTag ||
+		(!token.selfClosing &&
+			!isIgnored(token, options) &&
+			getAttribute(token.attributes, 'tabindex') === null &&
+			getAttribute(token.attributes, 'contenteditable') === null)
+	);
+}
+
+// Keep tag positions in the same (decoded text) coordinate system as tokenize().
+// Pair the tags so that a link can include whole elements, never part of one.
+function linkifyInline(tokens, i, options, result) {
+	const tags = [];
+	const stack = [];
+	let str = '';
+	do {
+		const token = tokens[i++];
+		if (token.type === Chars) {
+			str += token.chars;
+			continue;
+		}
+		const index = tags.length;
+		const tag = { token, offset: str.length, pair: -1 };
+		tags.push(tag);
+		if (token.type === StartTag) {
+			stack.push(index);
+		} else if (stack.length) {
+			const open = stack.pop();
+			if (tags[open].token.tagName.toLowerCase() === token.tagName.toLowerCase()) {
+				tag.pair = open;
+				tags[open].pair = index;
+			}
+		}
+	} while (i < tokens.length && isInline(tokens[i], options));
+
+	linkifyChars(str, options, result, tags);
+	return i - 1;
+}
+
+function linkifyChars(str, options, result, tags = []) {
+	const tokens = tokenize(str);
+	let next = 0;
 	for (let i = 0; i < tokens.length; i++) {
 		const token = tokens[i];
+		if (next < tags.length) {
+			const range = tagRange(tags, next, token);
+			while (next < range.first) {
+				result.push(tags[next++].token);
+			}
+			if (range.first < range.last) {
+				renderInline(str, tags, range, token, options, result);
+				next = range.last;
+				continue;
+			}
+		}
+
 		if (token.t === 'nl' && options.get('nl2br')) {
 			result.push({
 				type: StartTag,
@@ -127,7 +190,68 @@ function linkifyChars(str, options) {
 		}
 	}
 
-	return result;
+	while (next < tags.length) {
+		result.push(tags[next++].token);
+	}
+}
+
+// Tags strictly inside a link may have a matching tag at its start or
+// end. Leave outer wrappers outside, even at the same text offset.
+function tagRange(tags, first, token) {
+	const start = token.startIndex();
+	const end = token.endIndex();
+	while (first < tags.length && tags[first].offset <= start) {
+		first++;
+	}
+	let last = first;
+	while (last < tags.length && tags[last].offset < end) {
+		last++;
+	}
+
+	if (token.isLink) {
+		const inside = last;
+		for (let i = first; i < inside; i++) {
+			const pair = tags[i].pair;
+			if (pair < 0 || tags[pair].offset < start || tags[pair].offset > end) {
+				return { first, last, balanced: false };
+			}
+			first = Math.min(first, pair);
+			last = Math.max(last, pair + 1);
+		}
+	}
+	return { first, last, balanced: true };
+}
+
+function renderInline(str, tags, range, token, options, result) {
+	let close;
+	if (range.balanced && token.isLink && options.check(token)) {
+		// Custom renderers still receive plain text. Only wrap the original
+		// HTML tokens when the display text is unchanged.
+		const ir = token.render(options);
+		const render = options.get('render', null, token);
+		if (render || ir.content !== token.toString()) {
+			result.push({ type: LinkifyResult, rendered: (render || defaultRender)(ir, token.t, token) });
+			return;
+		}
+		result.push({ type: LinkifyResult, rendered: openLink(ir) });
+		close = { type: EndTag, tagName: ir.tagName };
+	}
+
+	let pos = token.startIndex();
+	for (let i = range.first; i < range.last; i++) {
+		const tag = tags[i];
+		if (pos < tag.offset) {
+			result.push({ type: Chars, chars: str.slice(pos, tag.offset) });
+		}
+		result.push(tag.token);
+		pos = tag.offset;
+	}
+	if (pos < token.endIndex()) {
+		result.push({ type: Chars, chars: str.slice(pos, token.endIndex()) });
+	}
+	if (close) {
+		result.push(close);
+	}
 }
 
 /**
@@ -167,8 +291,12 @@ function skipTagTokens(tagName, tokens, i, skippedTokens) {
 	return skippedTokens;
 }
 
-function defaultRender({ tagName, attributes, content }) {
-	return `<${tagName} ${attributesToString(attributes)}>${escapeText(content)}</${tagName}>`;
+function openLink({ tagName, attributes }) {
+	return `<${tagName} ${attributesToString(attributes)}>`;
+}
+
+function defaultRender(ir) {
+	return `${openLink(ir)}${escapeText(ir.content)}</${ir.tagName}>`;
 }
 
 function escapeText(text) {

@@ -10,6 +10,89 @@ const svg = [
 ].join('');
 
 describe('linkify-html', () => {
+	describe('linkAcrossInlineTags', () => {
+		const across = { linkAcrossInlineTags: true };
+
+		it('preserves inline markup in a split URL only when requested (#447)', () => {
+			const html = '<p>Some text https://<span>google</span>.com</p>';
+			expect(linkifyHtml(html)).to.equal(html);
+			expect(linkifyHtml(html, across)).to.equal(
+				'<p>Some text <a href="https://google.com">https://<span>google</span>.com</a></p>',
+			);
+		});
+
+		it('includes balanced tags at either end but keeps enclosing tags outside', () => {
+			const url = '<b>https://</b><span title="&quot;">ex<em>amp</em>le</span><i>.com</i>';
+			const email = 'a@<strong>example.com</strong>';
+			expect(linkifyHtml(`💬 <u>${url}</u>,\n${email}!`, { ...across, nl2br: true })).to.equal(
+				`💬 <u><a href="https://example.com">${url}</a></u>,<br /><a href="mailto:a@example.com">${email}</a>!`,
+			);
+		});
+
+		it('escapes text once and applies attributes and validation to the combined link', () => {
+			const url = 'https://<span>example</span>.org';
+			const rejected = 'a@<b>example</b>.org';
+			expect(
+				linkifyHtml(`&lt;${url}&gt; ${rejected}`, {
+					...across,
+					validate: (value) => value === 'https://example.org',
+					className: 'external',
+					formatHref: (href) => href + '/test',
+				}),
+			).to.equal(`&lt;<a href="https://example.org/test" class="external">${url}</a>&gt; ${rejected}`);
+		});
+
+		it('lets format, truncate and custom renderers replace the label using plain text', () => {
+			const url = 'ex<b>ample</b>.com';
+			expect(linkifyHtml(url, { ...across, format: () => '<site>' })).to.equal(
+				'<a href="http://example.com">&lt;site&gt;</a>',
+			);
+			expect(linkifyHtml(url, { ...across, truncate: 2 })).to.equal('<a href="http://example.com">ex…</a>');
+			expect(linkifyHtml(url, { ...across, render: { url: ({ content }) => '[' + content + ']' } })).to.equal(
+				'[example.com]',
+			);
+		});
+
+		it('respects ignored subtrees, existing links and non-formatting boundaries', () => {
+			const opts = { ...across, ignoreTags: ['i'], ignoreClasses: ['skip'] };
+			for (const middle of [
+				'<a href="#">site.org</a>',
+				'<i>site.org</i>',
+				'<span class="also skip"><b>site.org</b></span>',
+				'<span class="skip"><span>site.org</span></span>',
+				'<span contenteditable="true">site</span>',
+				'<br>',
+				'<!-- test -->',
+				'<button>site</button>',
+				'<div>site</div>',
+				'<span tabindex="0">site</span>',
+			]) {
+				const input = `https://${middle}.com`;
+				expect(linkifyHtml(input, opts)).to.equal(input);
+			}
+		});
+
+		it('links text on both sides of a break while preserving the intervening markup', () => {
+			const left = 'https://<b>example.com</b>';
+			const right = '<em>name</em>@example.org';
+			expect(linkifyHtml(`${left}<br><span>${right}</span>`, across)).to.equal(
+				`<a href="https://example.com">${left}</a><br><span><a href="mailto:name@example.org">${right}</a></span>`,
+			);
+		});
+
+		it('does not split, duplicate or misnest elements that cross a link boundary', () => {
+			for (const input of [
+				'<b>Go to ex</b>ample.com',
+				'example.<b>com now</b>',
+				'ex<b>am</i>ple.com',
+				'ex<b>ample.com',
+				'<span>not</span> a <b>link</b>',
+			]) {
+				expect(linkifyHtml(input, across)).to.equal(input);
+			}
+		});
+	});
+
 	// For each element in this array
 	// [0] - Original text
 	// [1] - Linkified with default options
