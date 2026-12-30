@@ -301,6 +301,8 @@ const tests = [
 	['steam.com', [Url], ['steam.com']],
 	['Hello\nWorld', [Text, Nl, Text], ['Hello', '\n', 'World']],
 	['And http://↑↑↓↓←→←→ba.tk/ is also a URL', [Text, Url, Text], ['And ', 'http://↑↑↓↓←→←→ba.tk/', ' is also a URL']],
+	['Use `http://` or `https://`', [Text], ['Use `http://` or `https://`']],
+	['Use `https://example.com/path`', [Text, Url, Text], ['Use `', 'https://example.com/path', '`']],
 	[
 		'This Url www.drive1.com with www and digits also www.500px.com',
 		[Text, Url, Text, Url],

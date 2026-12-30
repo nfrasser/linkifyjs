@@ -30,7 +30,6 @@ export function init({ groups }) {
 		tk.ASTERISK,
 		tk.AT,
 		tk.BACKSLASH,
-		tk.BACKTICK,
 		tk.CARET,
 		tk.DOLLAR,
 		tk.EQUALS,
