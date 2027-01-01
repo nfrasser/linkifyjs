@@ -19,6 +19,15 @@ import * as mtk from './multi.mjs';
 
 const makeState = (arg) => new State(arg);
 
+// A pair around a URL can separate it from prose without any spaces (#408).
+const cjkWrappers = {
+	[tk.FULLWIDTHLEFTPAREN]: tk.FULLWIDTHRIGHTPAREN, // （）
+	[tk.LEFTCORNERBRACKET]: tk.RIGHTCORNERBRACKET, // 「」
+	[tk.LEFTWHITECORNERBRACKET]: tk.RIGHTWHITECORNERBRACKET, // 『』
+	[tk.LEFTBLACKLENTICULARBRACKET]: tk.RIGHTBLACKLENTICULARBRACKET, // 【】
+	[tk.FULLWIDTHLESSTHAN]: tk.FULLWIDTHGREATERTHAN, // ＜＞
+};
+
 /**
  * Generate the parser multi token-based state machine
  * @param {{ groups: Collections<string> }} tokens
@@ -42,6 +51,9 @@ export function init({ groups }) {
 		tk.POUND,
 		tk.SLASH,
 		tk.SYM,
+		// Keep 【 and 】 valid inside URLs as they were when scanned as SYM.
+		tk.LEFTBLACKLENTICULARBRACKET,
+		tk.RIGHTBLACKLENTICULARBRACKET,
 		tk.TILDE,
 		tk.UNDERSCORE,
 	]);
@@ -318,7 +330,22 @@ export function run(start, input, tokens) {
 			textTokens.push(tokens[cursor++]);
 		}
 
+		// Only the matching close of a bracket immediately before the URL
+		// ends it. Leave pairs in paths and queries to the state machine.
+		const open = cursor > 0 ? tokens[cursor - 1].t : null;
+		const close = open && cjkWrappers[open];
+		let depth = 1;
 		while (cursor < len && (nextState = secondState || state.go(tokens[cursor].t))) {
+			if (close && (latestAccepting || nextState).t === mtk.Url) {
+				if (tokens[cursor].t === open) {
+					depth++;
+				} else if (tokens[cursor].t === close && --depth === 0) {
+					// This stop depends on the opening bracket. Don't memoize it.
+					visited = [];
+					break;
+				}
+			}
+
 			// Get the next state
 			secondState = null;
 			state = nextState;
