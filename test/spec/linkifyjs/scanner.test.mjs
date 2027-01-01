@@ -38,6 +38,7 @@ const tests = [
 		[t.OPENPAREN, t.OPENBRACKET, t.OPENBRACE, t.CLOSEBRACE, t.CLOSEBRACKET, t.CLOSEPAREN],
 		['(', '[', '{', '}', ']', ')'],
 	],
+	['【】', [t.LEFTBLACKLENTICULARBRACKET, t.RIGHTBLACKLENTICULARBRACKET], ['【', '】']],
 	["!,;'", [t.EXCLAMATION, t.COMMA, t.SEMI, t.APOSTROPHE], ['!', ',', ';', "'"]],
 	['hello', [t.WORD], ['hello']],
 	['Hello123', [t.ASCIINUMERICAL], ['Hello123']],

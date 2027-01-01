@@ -321,6 +321,43 @@ const tests = [
 		[Text, Url, Text, Url, Text],
 		['Link 1『', 'http://foo.com/blah_blah', '』 Link 2『', 'http://foo.com/blah_blah_(wikipedia)_(again)', '』'],
 	],
+	// Japanese brackets can be followed by text without a space (#408).
+	[
+		'続行する前に、このリンク「https://testdomain.com」を参照してください。',
+		[Text, Url, Text],
+		['続行する前に、このリンク「', 'https://testdomain.com', '」を参照してください。'],
+	],
+	['『https://example.jp』を参照', [Text, Url, Text], ['『', 'https://example.jp', '』を参照']],
+	['【https://example.jp】を参照', [Text, Url, Text], ['【', 'https://example.jp', '】を参照']],
+	['【https://example.jp】', [Text, Url, Text], ['【', 'https://example.jp', '】']],
+	['（https://testdomain.com）test param', [Text, Url, Text], ['（', 'https://testdomain.com', '）test param']],
+	['＜https://example.jp＞へ', [Text, Url, Text], ['＜', 'https://example.jp', '＞へ']],
+	[
+		'「https://first.com/path?a=1.」「https://second.com/foo(bar)」を参照',
+		[Text, Url, Text, Url, Text],
+		['「', 'https://first.com/path?a=1', '.」「', 'https://second.com/foo(bar)', '」を参照'],
+	],
+	[
+		'リンク「https://ja.wikipedia.org/wiki/【推しの子】」を参照',
+		[Text, Url, Text],
+		['リンク「', 'https://ja.wikipedia.org/wiki/【推しの子】', '」を参照'],
+	],
+	['メール【test@example.com】を参照', [Text, Email, Text], ['メール【', 'test@example.com', '】を参照']],
+	[
+		'「https://example.jp/文（旧「版」）.pdf?lang=ja」を参照',
+		[Text, Url, Text],
+		['「', 'https://example.jp/文（旧「版」）.pdf?lang=ja', '」を参照'],
+	],
+	[
+		'【https://example.jp/【新】資料.pdf?q=本】を開く',
+		[Text, Url, Text],
+		['【', 'https://example.jp/【新】資料.pdf?q=本', '】を開く'],
+	],
+	['https://example.jp/a(「本」).txt', [Url], ['https://example.jp/a(「本」).txt']],
+	['https://example.jp/【改訂【仮】】', [Url], ['https://example.jp/【改訂【仮】】']],
+	['https://example.jp/?q=＞20&lang=ja', [Url], ['https://example.jp/?q=＞20&lang=ja']],
+	['【https://】を参照', [Text], ['【https://】を参照']],
+	['「資料【更新】.pdf」を参照', [Text], ['「資料【更新】.pdf」を参照']],
 	[
 		'https://google.com\ufffcthis', // object replacement character
 		[Url, Text],
@@ -417,6 +454,18 @@ describe('linkifyjs/parser#run()', () => {
 				expect(transitions).to.be.below(tokens.length * 4);
 			});
 		});
+	});
+
+	it('Keeps UTF-16 offsets around quoted links', () => {
+		const input = '📢【https://例.jp/🍣】と「info@example.jp」へ';
+		const result = parser.run(start, input, scanner.run(scannerStart, input));
+		expect(result.map((t) => [t.startIndex(), t.endIndex()])).to.eql([
+			[0, 3],
+			[3, 18],
+			[18, 21],
+			[21, 36],
+			[36, 38],
+		]);
 	});
 
 	it('Correctly sets start and end indexes', () => {
