@@ -93,6 +93,13 @@ describe('linkifyjs', () => {
 			expect(linkify.find).to.be.a('function');
 		});
 
+		it('Finds URLs and emails with combining marks in their names', () => {
+			expect(linkify.find('www.हिन्दी.com x@डाटामेल.भारत').map((link) => link.value)).to.be.eql([
+				'www.हिन्दी.com',
+				'x@डाटामेल.भारत',
+			]);
+		});
+
 		it('Find nothing in an empty string', () => {
 			expect(linkify.find('')).to.deep.eql([]);
 		});

@@ -118,6 +118,13 @@ export function init(customSchemes = []) {
 	tr(Alphanumeric, re.ASCII_LETTER); // Non-accepting
 	tr(Alphanumeric, re.LETTER, Alphanumeric); // Non-accepting
 
+	// Combining marks (e.g., Devanagari vowel signs) stay with the letter they
+	// follow. They cannot start a word.
+	tr(Word, re.MARK, UWord);
+	tr(Asciinumeric, re.MARK, Alphanumeric);
+	tr(UWord, re.MARK, UWord);
+	tr(Alphanumeric, re.MARK, Alphanumeric);
+
 	// Whitespace jumps
 	// Tokens of only non-newline whitespace are arbitrarily long
 	// If any whitespace except newline, more whitespace!
@@ -151,11 +158,13 @@ export function init(customSchemes = []) {
 	const wordjr = [
 		[re.ASCII_LETTER, Word],
 		[re.DIGIT, Asciinumeric],
+		[re.MARK, UWord],
 	];
 	const uwordjr = [
 		[re.ASCII_LETTER, null],
 		[re.LETTER, UWord],
 		[re.DIGIT, Alphanumeric],
+		[re.MARK, UWord],
 	];
 	for (let i = 0; i < tlds.length; i++) {
 		fastts(Start, tlds[i], tk.TLD, tk.WORD, wordjr);

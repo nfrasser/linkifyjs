@@ -6,10 +6,15 @@ export const ASCII_LETTER = /[a-z]/;
 // dynamically and keep ASCII-range fallbacks for engines without Unicode
 // property escapes.
 export let LETTER = /[a-z]/i; // Any Unicode character with letter data type
+// Vowel signs, viramas and other marks that are part of words in many scripts.
+// Excludes the generic diacritics (U+0300-U+036F) used to build "zalgo" text,
+// and emoji variation selectors. Matches nothing without Unicode support.
+export let MARK = /(?!)/;
 export let EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]|\u{FE0F}/u; // Any Unicode emoji character
 
 try {
 	LETTER = new RegExp('\\p{L}', 'u');
+	MARK = new RegExp('(?![\\u0300-\\u036f\\ufe00-\\ufe0f])\\p{M}', 'u');
 	EMOJI = new RegExp('\\p{Emoji}', 'u');
 } catch {
 	// use ASCII fallbacks
