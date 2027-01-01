@@ -19,6 +19,11 @@ describe('linkify-plugin-hashtag', () => {
 			linkify.registerPlugin('hashtag', hashtag);
 		});
 
+		it('keeps vowel signs and other combining marks in hashtags', () => {
+			const tags = ['#हिन्दी', '#தமிழ்', '#বাংলা', '#ไม่'];
+			expect(linkify.find(tags.join(' ')).map((link) => link.value)).to.be.eql(tags);
+		});
+
 		it('can parse hashtags after applying the plugin', () => {
 			expect(
 				linkify.find('There is a #hashtag 💃#YOLO_2015 #__swag__ and #1234 and #%^&*( #_ #__ should not work'),

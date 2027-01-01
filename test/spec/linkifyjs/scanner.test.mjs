@@ -100,6 +100,8 @@ const tests = [
 		[t.POUND, t.UWORD, t.UNDERSCORE, t.UWORD, t.WS, t.POUND, t.UWORD, t.WS, t.POUND, t.UWORD],
 		['#', 'АБВ', '_', 'бв', ' ', '#', '한글', ' ', '#', 'سلام'],
 	],
+	['#हिन्दी', [t.POUND, t.UWORD], ['#', 'हिन्दी']], // combining marks stay in the word
+	['\u093f', [t.SYM], ['\u093f']], // a mark cannot start a word
 	['#おは・よう', [t.POUND, t.UWORD, t.FULLWIDTHMIDDLEDOT, t.UWORD], ['#', 'おは', '・', 'よう']],
 	['テストexample.comテスト', [t.UWORD, t.WORD, t.DOT, t.TLD, t.UWORD], ['テスト', 'example', '.', 'com', 'テスト']],
 	[

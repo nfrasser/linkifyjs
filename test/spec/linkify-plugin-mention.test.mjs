@@ -51,6 +51,10 @@ describe('linkify-plugin-mention', () => {
 			expect(linkify.test('@987', 'mention')).to.be.ok;
 		});
 
+		it('keeps vowel signs and other combining marks in mentions', () => {
+			expect(linkify.find('@प्रिया नमस्ते').map((link) => link.value)).to.be.eql(['@प्रिया']);
+		});
+
 		it('detects mentions with just text', () => {
 			expect(linkify.find('Hey @nfrasser')).to.deep.equal([
 				{
